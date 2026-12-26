@@ -1,0 +1,17 @@
+# Your own folders and settings stay on your Mac
+config/places.json
+
+# Anything the app generates
+*.log
+__pycache__/
+*.pyc
+.DS_Store
+build/
+*.app/
+runtime/
+index.json
+sizes.json
+hashes.json
+history.json
+cleanup.json
+ssd_catalog.json

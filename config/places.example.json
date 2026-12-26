@@ -1,0 +1,37 @@
+{
+  "_readme": "Copy this file to config/places.json and edit it. places.json is ignored by Git, so your own folders stay private. Paths can start with ~ (your home folder).",
+
+  "search_roots": [
+    {"label": "Desktop",   "path": "~/Desktop"},
+    {"label": "Documents", "path": "~/Documents"},
+    {"label": "Downloads", "path": "~/Downloads"},
+    {"label": "Pictures",  "path": "~/Pictures"},
+    {"label": "Movies",    "path": "~/Movies"}
+  ],
+
+  "project_folders": ["~/Desktop/projects", "~/dev", "~/Developer"],
+
+  "external_drive": {
+    "_note": "Optional. Set the label and path of an external drive to search it, keep an offline catalogue, and see its free space. Remove this block if you don't use one.",
+    "label": "External drive",
+    "path": "/Volumes/MyDrive"
+  },
+
+  "places": [
+    {"title": "Work", "items": [
+      {"title": "Documents", "path": "~/Documents", "description": "Everything in your Documents folder"},
+      {"title": "Projects", "path": "~/Desktop/projects", "description": "Code projects, one folder each"}
+    ]},
+    {"title": "Files", "items": [
+      {"title": "Downloads (inbox)", "path": "~/Downloads", "description": "New downloads land here. Sort them weekly"},
+      {"title": "Screenshots", "path": "~/Desktop", "description": "Where macOS saves screenshots by default"}
+    ]},
+    {"title": "Photos and video", "items": [
+      {"title": "Pictures", "path": "~/Pictures", "description": "Images and photo libraries"},
+      {"title": "Movies", "path": "~/Movies", "description": "Video files and editing projects"}
+    ]},
+    {"title": "External drive", "items": [
+      {"title": "Archive", "path": "/Volumes/MyDrive/Archive", "description": "Old photos and finished projects", "only_copy": true}
+    ]}
+  ]
+}

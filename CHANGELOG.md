@@ -1,0 +1,25 @@
+# Changelog
+
+## 5.0 — first public release
+- Settings moved to `config/places.json` (private, ignored by Git) with a documented example. No folder names are built in.
+- Watches folders with macOS FSEvents. Changes are applied in place, and the app replays every change since it last ran instead of rescanning on launch. Results of the duplicate and clutter checks are kept between launches.
+- "Only copy · keep a backup" tag for places that exist in one place only, and a gentle reminder on the external-drive line.
+- Installer works from wherever you clone the repo and checks for the Command Line Tools and Python.
+
+## 4.0
+- Touch ID or Mac password required for Move to Trash and Empty Trash, enforced by the engine with single-use grants.
+- Byte-by-byte re-check just before moving; the last copy never moves.
+- History with exact Trash locations and one-click Restore.
+- Duplicates grouped by folder pair; you choose which folder keeps its copy. Nothing pre-selected.
+- New Paper (light) and Slate (dark) palettes; native window.
+
+## 3.0
+- Native macOS app with Dock and menu-bar icons, Full Disk Access setup card.
+- Move to Trash with progress, completion screen and space-freed history.
+
+## 2.0
+- Search inside documents (Spotlight), previews, "Where you left off" with git status, storage health.
+- Offline catalogue of an external drive; duplicates and project-clutter finder.
+
+## 1.0
+- Read-only map and search of your main folders.
