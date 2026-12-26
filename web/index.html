@@ -463,7 +463,7 @@ async function renderCleanup(){const el=$("#v-cleanup");
 async function loadCleanup(once){const d=await load("clean","/api/cleanup");if(view!=="cleanup")return;const du=d.dups,cl=d.clutter;
   $("#nClean").textContent=du.at&&cl.at?gb(du.wasted+cl.total):"";
   const nc=du.at?clusters(du.groups).length:0;
-  $("#cStats").innerHTML=`<div class="card pad stat"><div class="l">Identical copies</div><div class="figure">${du.at?gb(du.wasted):"…"}</div><div class="meta">${du.at?`${du.count.toLocaleString()} files in ${nc} folder pair${nc!==1?"s":""}`:`comparing files · ${du.progress||0}%`}</div></div>
+  $("#cStats").innerHTML=`<div class="card pad stat"><div class="l">Identical copies</div><div class="figure">${du.at?gb(du.wasted):"…"}</div><div class="meta">${du.at?`${dupCopies().toLocaleString()} copies in ${nc} folder pair${nc!==1?"s":""}`:`comparing files · ${du.progress||0}%`}</div></div>
    <div class="card pad stat"><div class="l">Rebuildable project folders</div><div class="figure">${cl.at?gb(cl.total):"…"}</div><div class="meta">${cl.at?`${cl.items.length} folders`:"measuring"}</div></div>
    <div class="card pad stat"><div class="l">Freed so far</div><div class="figure">${S.history?gb(S.history.all):"…"}</div><div class="meta">${S.history&&S.history.since?`since ${dshort(S.history.since)}`:""}</div></div>`;
   drawClean();if(!once&&(!du.at||!cl.at))setTimeout(loadCleanup,3000)}
@@ -471,6 +471,8 @@ function keepDir(c){return KEEP[c.key]||c.dirs[0]}
 function clusterPick(c){/* files to move for a cluster: every copy outside the kept folder, keeping one copy per set */
   const out=[];const kd=keepDir(c);const g0=S.clean.dups.groups;
   c.groups.forEach(gi=>{const g=g0[gi];let kept=g.files.find(f=>f.parent===kd)||g.files[0];g.files.forEach(f=>{if(f!==kept)out.push({path:f.path,why:"duplicate",size:g.size,name:f.name,parent:f.parent,cluster:c.key})})});return out}
+function dupCopies(){/* copies that can go: every file in a set except the one kept, same rule as Select all */
+  const du=S.clean&&S.clean.dups;if(!du||!du.at)return 0;return clusters(du.groups).reduce((a,c)=>a+clusterPick(c).length,0)}
 function clusterOn(c){return [...SELECTED.values()].some(v=>v.cluster===c.key)}
 function setCluster(c,on){[...SELECTED.entries()].forEach(([p,v])=>{if(v.cluster===c.key)SELECTED.delete(p)});if(on)clusterPick(c).forEach(it=>SELECTED.set(it.path,it));selUpdate()}
 function drawClean(){const d=S.clean;if(!d||!$("#cBody"))return;let h="";
@@ -478,7 +480,7 @@ function drawClean(){const d=S.clean;if(!d||!$("#cBody"))return;let h="";
     h=`<div class="card pad proof"><div><b>Same size</b>Both files have exactly the same number of bytes</div><div><b>Same content</b>A fingerprint of every byte matches (BLAKE2)</div><div><b>Checked again</b>Compared byte by byte just before anything moves. Anything different stays</div></div>`;
     if(!du.at)h+=`<div class="list"><div class="empty">Comparing file contents · ${du.progress||0}%</div></div>`;
     else if(!du.groups.length)h+=`<div class="list"><div class="empty">No identical copies found</div></div>`;
-    else{const all=clusters(du.groups);const nOn=all.filter(clusterOn).length;const tf=all.reduce((a,c)=>a+c.count,0),tb=all.reduce((a,c)=>a+c.wasted,0);
+    else{const all=clusters(du.groups);const nOn=all.filter(clusterOn).length;const tf=dupCopies(),tb=all.reduce((a,c)=>a+c.wasted,0);
       h+=`<div class="allbar"><label><input type="checkbox" class="ck" id="dupAll" ${nOn===all.length?"checked":""} ${NATIVE?"":"disabled"}><span><b>Select all ${all.length} group${all.length!==1?"s":""}</b> · ${tf.toLocaleString()} copies · ${gb(tb)}</span></label><span class="hint">${nOn&&nOn<all.length?`${nOn} of ${all.length} selected · `:""}one copy of every file always stays, in the folder marked “keeps the copy”</span></div>`;}
     if(du.at&&du.groups.length)h+=`<div class="list">`+clusters(du.groups).map((c,ci)=>{const on=clusterOn(c);const kd=keepDir(c);const g0=du.groups;
       return `<div class="cluster"><div class="chead"><input type="checkbox" class="ck" data-cl="${ci}" ${on?"checked":""} ${NATIVE?"":"disabled"}><div style="min-width:0"><div class="ttl">${c.count.toLocaleString()} identical file${c.count!==1?"s":""} · ${gb(c.wasted)} extra</div><div class="path" style="font-family:inherit;font-size:13px">Choose which folder keeps its copy</div></div><button class="btn ghost" data-open="${ci}">${OPEN[c.key]?"Hide files":"See files"}</button></div>
