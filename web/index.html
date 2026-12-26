@@ -82,7 +82,7 @@ main{padding:28px 32px 96px;max-width:1440px;width:100%}
 .ph .sub{color:var(--t2);margin-top:4px}
 .view{animation:rise .32s var(--e) both}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-h2{font-size:14px;font-weight:500;margin:0 0 12px;display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+h2{font-size:14px;font-weight:500;margin:0 0 12px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 h2 .aside{font-weight:400;color:var(--t3);font-size:13px}
 .sec{margin-top:32px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
@@ -137,6 +137,7 @@ h2 .aside{font-weight:400;color:var(--t3);font-size:13px}
 .rmeta{font-size:13px;color:var(--t3);text-align:right;white-space:nowrap}
 .acts{display:flex;gap:4px;align-items:center}
 .row .hover-acts{opacity:0;transition:opacity .12s var(--e)}
+.row .hover-acts .btn{padding:0 8px}.row .hover-acts .btn .i{margin:0}
 .row:hover .hover-acts,.row.sel .hover-acts{opacity:1}
 .tag{font-size:13px;color:var(--t3)}
 .tag.warn{color:var(--t2)}.tag.pos{color:var(--t3)}
@@ -194,7 +195,8 @@ select.chip{appearance:none;background:transparent;border:0;font:inherit;padding
 .selbar .txt{font-size:13px;color:var(--t2)}.selbar .txt b{color:var(--t1);font-weight:500}
 
 /* timeline */
-.tl{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:13px;align-items:baseline}
+.tl{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:13px;line-height:20px;align-items:start}
+.tl .w button.link{display:inline;text-align:left;line-height:inherit}
 .tl:first-child{border-top:0}
 .tl .d{font-size:13px;color:var(--t3)}
 .tl .w{color:var(--t2)}.tl .w .src{color:var(--t3)}
@@ -272,6 +274,8 @@ select.chip{appearance:none;background:transparent;border:0;font:inherit;padding
 .pairs{margin-top:12px;border-top:1px solid var(--line)}
 .pair{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .pair:first-child{border-top:0}
+.pair>.acts{flex-wrap:wrap;justify-content:flex-end;max-width:62%}
+@media (max-width:1100px){.pair{grid-template-columns:36px minmax(0,1fr)}.pair>.acts{grid-column:1/-1;max-width:none;justify-content:flex-start}}
 .proof{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;font-size:13px;color:var(--t2);margin-bottom:16px}
 .proof b{display:block;color:var(--t1);font-weight:500;margin-bottom:2px}
 .lock{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--t3)}
@@ -424,7 +428,7 @@ function showEmpty(){const se=$("#sEmpty");$("#sRes").hidden=true;
   se.innerHTML=`<div class="suggest"><span>Try</span>${["resume","invoice","notes","logo","budget"].map(w=>`<button data-w="${w}">${w}</button>`).join("")}</div>`;
   se.querySelectorAll("[data-w]").forEach(b=>b.onclick=()=>{$("#q").value=b.dataset.w;runSearch();$("#q").focus()})}
 function hl(n,q){if(!q)return esc(n);const i=n.toLowerCase().indexOf(q.toLowerCase());return i<0?esc(n):esc(n.slice(0,i))+"<mark>"+esc(n.slice(i,i+q.length))+"</mark>"+esc(n.slice(i+q.length))}
-function rowHTML(e,i,q,inside){return `<div class="row click" data-i="${i}">${ic(e.kind)}<div style="min-width:0"><div class="ttl">${e.pinned?`<span class="pinmark" title="Pinned">${ic("pin")}</span>`:""}${hl(e.name,q)}</div><div class="path">${pathHTML(e.parent)}</div></div><div class="rmeta">${inside?'<span class="tag" style="color:var(--accent)">mentions it</span>':e.offline?`<span class="tag warn">on ${esc(DRIVE)} · unplugged</span>`:(e.kind==="folder"?"":gb(e.size)+" · ")+ago(e.mtime)}</div></div>`}
+function rowHTML(e,i,q,inside){return `<div class="row click" data-i="${i}">${ic(e.kind)}<div style="min-width:0"><div class="ttl">${e.pinned?`<span class="pinmark" title="Pinned">${ic("pin")}</span>`:""}${hl(e.name,q)}</div><div class="path">${pathHTML(e.parent)}</div></div><div class="acts" style="gap:8px;flex-wrap:nowrap"><span class="hover-acts acts">${e.offline?"":`<button class="btn ghost" data-ra="reveal" title="Show in Finder">${ic("folder")}</button><button class="btn ghost" data-ra="move" title="Move to…">${ic("move")}</button>`}<button class="btn ghost" data-ra="pin" title="${e.pinned?"Unpin":"Pin"}">${ic("pin")}</button></span><span class="rmeta">${inside?'<span class="tag" style="color:var(--accent)">mentions it</span>':e.offline?`<span class="tag warn">on ${esc(DRIVE)} · unplugged</span>`:(e.kind==="folder"?"":gb(e.size)+" · ")+ago(e.mtime)}</span></div></div>`}
 async function runSearch(){const qi=$("#q");if(!qi||!$("#lists"))return;const q=qi.value.trim();
   const filtered=kind!=="all"||root!=="all"||week;if(!q&&!filtered){rows=[];showEmpty();return}
   $("#sEmpty").innerHTML="";$("#sRes").hidden=false;
@@ -439,7 +443,8 @@ async function runSearch(){const qi=$("#q");if(!qi||!$("#lists"))return;const q=
     const known=new Set(names.map(e=>e.path));const add=ins.filter(e=>!known.has(e.path)&&(kind==="all"||e.kind===kind));const base=rows.length;rows=rows.concat(add);
     $("#inHead").innerHTML=`<span>Inside documents</span><span>${add.length}</span>`;
     $("#inside").innerHTML=add.length?add.map((e,i)=>rowHTML(e,base+i,"",true)).join(""):`<div class="empty" style="padding:20px">No documents mention it</div>`;bind();if(sel<0&&rows.length)setSel(0,false)}}
-function bind(){$$("#lists .row").forEach(r=>{if(r._b)return;r._b=1;r.onclick=()=>openRow(rows[+r.dataset.i]);r.onmouseenter=()=>setSel(+r.dataset.i,false)})}
+function bind(){$$("#lists .row").forEach(r=>{if(r._b)return;r._b=1;r.onclick=ev=>{const e=rows[+r.dataset.i];const b=ev.target.closest("[data-ra]");
+    if(b){ev.stopPropagation();const a=b.dataset.ra;return a==="pin"?togglePin(e):a==="move"?moveFlow([e.path]):act(e.path,"reveal",b)}openRow(e)};r.onmouseenter=()=>setSel(+r.dataset.i,false)})}
 const openRow=e=>e.offline?toast(`It's on ${DRIVE}. Plug it in to open it`):act(e.path,"open");
 function setSel(i,scroll=true){const all=$$("#lists .row");all.forEach(r=>r.classList.remove("sel"));sel=Math.max(-1,Math.min(i,rows.length-1));const el=all.find(r=>+r.dataset.i===sel);if(el){el.classList.add("sel");if(scroll)el.scrollIntoView({block:"nearest"})}preview(rows[sel])}
 let pvT;function preview(e){const pv=$("#pv");if(!pv)return;clearTimeout(pvT);
@@ -482,7 +487,7 @@ function drawGroups(q){const el=$("#groups");if(!el)return;if(!GROUPS.length){el
           `<span>${gb(f.size)} · ${ago(f.mtime)}</span>`].join("");
         return `<div class="gr${keep?" keep":""}"><input type="radio" name="gk${gi}" data-keep="${fi}" ${keep?"checked":""} ${NATIVE?"":""} title="Keep this one"><div style="min-width:0"><div class="nm">${f.pinned?`<span class="pinmark">${ic("pin")}</span>`:""}${esc(f.name)}</div><div class="path">${pathHTML(f.parent)}</div></div><div class="bd">${badges}<button class="btn ghost" data-show="${fi}" style="padding:2px 8px">Show</button></div><input type="checkbox" data-tick="${fi}" ${st.tick.has(f.path)?"checked":""} ${keep?"disabled":""} title="Move to the Trash"></div>`}).join("");
       const tb=g.files.filter(f=>st.tick.has(f.path)).reduce((a,f)=>a+f.size,0);
-      h+=`<div class="gact"><span class="l"><button class="btn ghost" data-gq="same">Tick identical copies</button>${g.type==="versions"?'<button class="btn ghost" data-gq="all">Tick all but the kept one</button>':""}${st.tick.size?'<button class="btn ghost" data-gq="none">Clear</button>':""}</span>
+      h+=`<div class="gact"><span class="l">${g.files.some(f=>f.identical>0)?'<button class="btn ghost" data-gq="same">Tick extra identical copies</button>':""}${g.type==="versions"?'<button class="btn ghost" data-gq="all">Tick all but the kept one</button>':""}${st.tick.size?'<button class="btn ghost" data-gq="none">Clear</button>':""}</span>
         <span class="l"><span class="gm" style="align-self:center;margin-right:4px">${st.tick.size?`${st.tick.size} ticked · ${gb(tb)}`:"Tick what can go"}</span><button class="btn" data-gmove ${st.tick.size?"":"disabled"}>${ic("move")}Move to…</button><button class="btn danger" data-gtrash ${st.tick.size?"":"disabled"}>Move to Trash</button></span></div>`}
     return h+"</div>"}).join("")+(GROUPS.length>GSHOW?`<button class="btn ghost" id="gmore" style="margin:0 0 12px">Show ${GROUPS.length-GSHOW} more</button>`:"");
   const gm=$("#gmore");if(gm)gm.onclick=()=>{GSHOW+=10;drawGroups(q)};
@@ -492,12 +497,17 @@ function drawGroups(q){const el=$("#groups");if(!el)return;if(!GROUPS.length){el
     card.querySelectorAll("[data-keep]").forEach(x=>x.onchange=()=>{st.keep=g.files[+x.dataset.keep].path;st.tick.delete(st.keep);drawGroups(q)});
     card.querySelectorAll("[data-tick]").forEach(x=>x.onchange=()=>{const p=g.files[+x.dataset.tick].path;x.checked?st.tick.add(p):st.tick.delete(p);drawGroups(q)});
     card.querySelectorAll("[data-show]").forEach(b=>b.onclick=()=>act(g.files[+b.dataset.show].path,"reveal",b));
-    card.querySelectorAll("[data-gq]").forEach(b=>b.onclick=()=>{const kf=g.files.find(f=>f.path===st.keep);const m=b.dataset.gq;st.tick.clear();
-      if(m==="same")g.files.forEach(f=>{if(f.path!==st.keep&&kf&&kf.hash&&f.hash===kf.hash)st.tick.add(f.path)});
+    card.querySelectorAll("[data-gq]").forEach(b=>b.onclick=()=>{const m=b.dataset.gq;st.tick.clear();
+      if(m==="same"){/* every set of identical files keeps one: the kept file if it's in the set, otherwise the newest */
+        const sets={};g.files.forEach(f=>{if(f.hash&&f.identical>0)(sets[f.hash]=sets[f.hash]||[]).push(f)});
+        Object.values(sets).forEach(fs=>{const stay=fs.find(f=>f.path===st.keep)||fs[0];fs.forEach(f=>{if(f!==stay)st.tick.add(f.path)})})}
       if(m==="all")g.files.forEach(f=>{if(f.path!==st.keep)st.tick.add(f.path)});drawGroups(q)});
     const tb=card.querySelector("[data-gtrash]");if(tb)tb.onclick=()=>groupTrash(g,st);
     const mb=card.querySelector("[data-gmove]");if(mb)mb.onclick=()=>moveFlow([...st.tick])})}
-async function groupTrash(g,st){const kf=g.files.find(f=>f.path===st.keep);const items=g.files.filter(f=>st.tick.has(f.path)).map(f=>({path:f.path,size:f.size,keep:st.keep,why:(kf&&kf.hash&&f.hash===kf.hash)?"copy":"version"}));
+function survivor(g,st,f){/* the identical copy that stays for this file: the kept one if identical, else an unticked twin */
+  if(!f.hash)return null;const tw=g.files.filter(x=>x.hash===f.hash&&x.path!==f.path&&!st.tick.has(x.path));return tw.find(x=>x.path===st.keep)||tw[0]||null}
+async function groupTrash(g,st){const kf=g.files.find(f=>f.path===st.keep);const items=g.files.filter(f=>st.tick.has(f.path)).map(f=>{const sv=survivor(g,st,f);
+    return sv?{path:f.path,size:f.size,keep:sv.path,why:"copy"}:{path:f.path,size:f.size,keep:st.keep,why:"version"}});
   if(!items.length)return;const b=items.reduce((a,i)=>a+i.size,0);const nc=items.filter(i=>i.why==="copy").length,nv=items.length-nc;
   const what=[nc?`${nc} identical cop${nc>1?"ies":"y"}`:"",nv?`${nv} other version${nv>1?"s":""}`:""].filter(Boolean).join(" and ");
   if(!await confirmBox(`Move ${what} to the Trash`,`<div class="mlist" style="font-family:inherit;font-size:13px;color:var(--t2)">${items.map(i=>`<div class="path">${pathHTML(g.files.find(f=>f.path===i.path).parent)} / ${esc(g.files.find(f=>f.path===i.path).name)}</div>`).join("")}</div>

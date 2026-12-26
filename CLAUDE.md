@@ -33,7 +33,14 @@ MACMAP_CONFIG=../config/places.example.json MACMAP_DATA=/tmp/macmap-test MACMAP_
 `MACMAP_DATA` keeps test data away from the real index. `MACMAP_APP_SECRET` lets you call
 `/api/authgrant` with header `X-App-Secret: test` to simulate Touch ID in tests.
 
-Check after any engine change:
+Automated checks (run these before every commit; CI runs them on macOS too):
+```bash
+python3 -m unittest discover -s tests -v          # engine: safety rules, copies/versions, restore, move, history
+python3 tests/ui_layout.py webkit chromium        # interface: overlaps, clipping, sideways scroll, JS errors
+```
+The Mac Map window is WebKit, so check layout in WebKit, not only Chromium.
+
+Also check by hand after any engine change:
 - `python3 -c "import ast; ast.parse(open('engine/server.py').read())"`
 - requests without the page token get 403; `/api/trashjob` without a grant gets 401
 - a grant works once only

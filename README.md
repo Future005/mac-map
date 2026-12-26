@@ -155,6 +155,10 @@ mac-map/
 └── CHANGELOG.md
 ```
 
+## Checks
+
+Every push runs on a Mac in GitHub Actions: the Swift app must compile, the engine tests must pass (Touch ID required for every destructive call, single-use approvals, the last copy never moves, tampered copies are skipped, restore and undo work, moves never overwrite), and an interface scan looks at every screen and dialog in WebKit and Chromium, light and dark, at three window sizes. Run them yourself with `python3 -m unittest discover -s tests` and `python3 tests/ui_layout.py`.
+
 ## Uninstall
 
 1. Quit Mac Map.

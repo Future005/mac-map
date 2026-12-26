@@ -8,7 +8,7 @@ Files are only ever moved to the Trash when you ask, after Touch ID, and can be
 restored from History until the Trash is emptied.
 """
 import hashlib, http.server, json, os, re, secrets, shutil, subprocess, sys, tempfile, threading, time, urllib.parse
-VERSION = "5.2"
+VERSION = "5.3"
 APP_SECRET = os.environ.get("MACMAP_APP_SECRET", "")
 RUNNER = os.environ.get("MACMAP_RUNNER", "Terminal")
 
@@ -864,7 +864,6 @@ def apply_changes(changes):
     return touched
 
 # ---------- 9. Search extras: copies and versions, pins, Move to ----------
-import re
 _VER = [r"\s*\(\d+\)$", r"[\s_\-.]*(copy|kopie)(\s*\d+)?$", r"[\s_\-.]*v(er(sion)?)?\s*\d+(\.\d+)*$",
         r"[\s_\-.]*(final|latest|new|old|draft|edited|updated|real|backup|bak|revised|rev\s*\d*)$",
         r"[\s_\-.]*\d{4}[-_.]\d{2}[-_.]\d{2}$", r"[\s_\-]+\d{1,2}$"]

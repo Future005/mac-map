@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.3
+- Fixed: long History entries overlapped the row above in the Mac Map window (WebKit).
+- Fixed: folder names in Clean-up "See files" now wrap instead of running off the side.
+- Search rows have Pin, Move to… and Show in Finder on hover, so they work at every window size (the preview panel hides on narrow windows).
+- "Tick extra identical copies" now works for every set of identical files in a group, keeping one of each, and each binned copy is checked against the copy that stays.
+- New automated checks on every push (GitHub Actions, macOS): the Swift app must compile, engine safety tests, and an interface layout scan of every screen and dialog in WebKit and Chromium, light and dark, at three window sizes.
+
 ## 5.2
 - **History you can open.** Click any clean-up to see every file, where it came from, which copy was kept, and where it is now (in the Trash, back in place, gone, or on an unplugged drive).
 - **Restore asks first** and lists the folders files go back to; afterwards it shows exactly where they went and what couldn't come back, and why.
