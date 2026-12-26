@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.2
+- **History you can open.** Click any clean-up to see every file, where it came from, which copy was kept, and where it is now (in the Trash, back in place, gone, or on an unplugged drive).
+- **Restore asks first** and lists the folders files go back to; afterwards it shows exactly where they went and what couldn't come back, and why.
+- Restored duplicates show up in Clean-up again right away; binning copies from Search lowers the count too.
+- Per batch: **Delete for good** (only that batch's files still in the Trash, Touch ID), **Move to Trash again** for a restored batch, and **Remove from History**.
+- Clean-ups of more than 2,000 files are no longer cut short.
+
 ## 5.1
 - **Copies and versions in search.** Identical copies in your results are grouped into one row with every folder listed. Files that look like versions (v1, v2, (1), copy, final…) are grouped and Mac Map asks whether they're the same file or different versions, marking which are byte-for-byte identical, newer, or different. Keep one, bin the rest (Touch ID, Restore).
 - **Pin** results: pinned files come first in search and appear on the Overview.

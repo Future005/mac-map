@@ -8,7 +8,7 @@ Files are only ever moved to the Trash when you ask, after Touch ID, and can be
 restored from History until the Trash is emptied.
 """
 import hashlib, http.server, json, os, re, secrets, shutil, subprocess, sys, tempfile, threading, time, urllib.parse
-VERSION = "5.1"
+VERSION = "5.2"
 APP_SECRET = os.environ.get("MACMAP_APP_SECRET", "")
 RUNNER = os.environ.get("MACMAP_RUNNER", "Terminal")
 
@@ -654,7 +654,7 @@ def trash_job(jid, items):
         job["done"] += 1
         # keep lists in sync as we go
         if ok and why == "clutter": CLUT["items"] = [i for i in CLUT["items"] if i["path"] != p]
-        if ok and why == "duplicate":
+        if ok and why != "clutter":   # any copy that left: keep Clean-up's duplicate list in step
             for g in DUPS["groups"]: g["files"] = [f for f in g["files"] if f["path"] != p]
     DUPS["groups"] = [g for g in DUPS["groups"] if len(g["files"]) > 1]
     for g in DUPS["groups"]: g["wasted"] = g["size"] * (len(g["files"]) - 1)
@@ -667,10 +667,42 @@ def trash_job(jid, items):
             h = load_history()
             h["entries"].append({"id": jid, "t": time.time(), "what": "Moved " + " and ".join(parts) + " to the Trash", "bytes": job["bytes"],
                                  "kind": "in Trash", "source": "Mac Map",
-                                 "moved": [{"orig": m["path"], "trash": m["trash"], "kept": m["kept"], "bytes": m["bytes"]} for m in moved]})
+                                 "moved": [{"orig": m["path"], "trash": m["trash"], "kept": m["kept"], "bytes": m["bytes"], "why": m["why"]} for m in moved]})
             save_history(h)
     job.update(finished=True, current="", trash=trash_size(), mac_free=mac_free())
     if moved: apply_changes([{"path": os.path.dirname(m["path"])} for m in moved])
+
+def _trash_dirs():
+    return [os.path.join(HOME, ".Trash")] + ([os.path.join(SSD, ".Trashes", str(os.getuid()))] if os.path.isdir(SSD) else [])
+def _in_trash_dir(p):
+    rp = os.path.realpath(p)
+    return any(rp.startswith(os.path.realpath(t) + os.sep) for t in _trash_dirs())
+def _on_drive(p): return bool(_drive.get("path")) and (p == SSD or p.startswith(SSD + os.sep))
+def file_status(m, moved_kind):
+    t, o = m.get("trash"), m.get("orig")
+    if _on_drive(o) and not os.path.isdir(SSD): return "drive unplugged"
+    if moved_kind == "moved":   # Move to…: 'trash' holds the new location
+        return "in new folder" if t and os.path.lexists(t) else ("back in place" if os.path.lexists(o) else "missing")
+    if t and os.path.lexists(t): return "in Trash"
+    if os.path.lexists(o): return "back in place"
+    return "gone"   # emptied from the Trash, or moved elsewhere
+def folder_summary(paths):
+    c = {}
+    for p in paths: d = os.path.dirname(p); c[d] = c.get(d, 0) + 1
+    return [{"path": d, "pretty": pretty(d), "count": n} for d, n in sorted(c.items(), key=lambda x: -x[1])]
+def batch_view(eid):
+    with HLOCK: h = load_history()
+    e = next((x for x in h["entries"] if x.get("id") == eid), None)
+    if not e: return {"ok": False, "message": "That clean-up isn't in History any more."}
+    kind = e.get("kind"); files = []; counts = {}; bytes_by = {}
+    for m in e.get("moved", []):
+        st = file_status(m, "moved" if kind in ("moved", "move undone") else "trash")
+        counts[st] = counts.get(st, 0) + 1; bytes_by[st] = bytes_by.get(st, 0) + (m.get("bytes") or 0)
+        files.append({"orig": m.get("orig"), "orig_pretty": pretty(m.get("orig", "")), "trash": m.get("trash"), "kept": m.get("kept"),
+                      "kept_pretty": pretty(m["kept"]) if m.get("kept") else None, "bytes": m.get("bytes") or 0, "status": st})
+    return {"ok": True, "id": eid, "what": e.get("what"), "t": e.get("t"), "kind": kind, "bytes": e.get("bytes", 0),
+            "counts": counts, "bytes_by": bytes_by, "files": files[:3000], "total": len(files),
+            "folders": folder_summary([f["orig"] for f in files]), "drive": DRIVE_LABEL, "drive_on": os.path.isdir(SSD)}
 
 def restore_entry(eid):
     with HLOCK:
@@ -678,17 +710,68 @@ def restore_entry(eid):
         e = next((x for x in h["entries"] if x.get("id") == eid), None)
         if not e or e.get("kind") not in ("in Trash", "moved"): return {"ok": False, "message": "Nothing to restore for that clean-up."}
         was_move = e.get("kind") == "moved"
-        back, missing = 0, 0
+        back, missing, back_paths, why_missing, back_bytes = 0, 0, [], {}, 0
         for m in e.get("moved", []):
             t, o = m.get("trash"), m.get("orig")
             if t and os.path.lexists(t) and not os.path.lexists(o):
-                os.makedirs(os.path.dirname(o), exist_ok=True); shutil.move(t, o); back += 1
-            else: missing += 1
-        if was_move: e["kind"] = "move undone"; e["what"] = "Undid: " + e["what"]
-        else: e["kind"] = "restored"; e["what"] = e["what"].replace("Moved", "Restored", 1).replace(" to the Trash", "")
+                try:
+                    os.makedirs(os.path.dirname(o), exist_ok=True); shutil.move(t, o); back += 1; back_paths.append(o); back_bytes += m.get("bytes") or 0
+                    continue
+                except Exception as ex: reason = str(ex)
+            elif os.path.lexists(o): reason = "already back in place"
+            elif _on_drive(o) and not os.path.isdir(SSD): reason = DRIVE_LABEL + " is unplugged"
+            else: reason = "no longer in the Trash"
+            missing += 1; why_missing[reason] = why_missing.get(reason, 0) + 1
+        if back or not e.get("moved"):
+            if was_move: e["kind"] = "move undone"; e["what"] = "Undid: " + e["what"]
+            else: e["kind"] = "restored"; e["what"] = e["what"].replace("Moved", "Restored", 1).replace(" to the Trash", "")
+            e["restored_at"] = time.time()
         save_history(h)
-    threading.Thread(target=scan, daemon=True).start()
-    return {"ok": True, "restored": back, "missing": missing}
+    if back:
+        apply_changes([{"path": d["path"]} for d in folder_summary(back_paths)])
+        if not was_move:
+            DUPS["at"] = 0; threading.Thread(target=dups_job, daemon=True).start()   # copies you put back show up in Clean-up again
+    return {"ok": True, "restored": back, "missing": missing, "bytes": back_bytes, "folders": folder_summary(back_paths),
+            "why_missing": why_missing, "was_move": was_move}
+
+def batch_delete(eid):
+    """Permanently delete just this batch's files that are still in the Trash."""
+    with HLOCK:
+        h = load_history()
+        e = next((x for x in h["entries"] if x.get("id") == eid), None)
+        if not e or e.get("kind") != "in Trash": return {"ok": False, "message": "Only a batch that's still in the Trash can be deleted for good."}
+        gone, freed, skipped = 0, 0, 0
+        for m in e.get("moved", []):
+            t = m.get("trash")
+            if t and os.path.lexists(t) and _in_trash_dir(t):
+                try:
+                    shutil.rmtree(t) if os.path.isdir(t) and not os.path.islink(t) else os.remove(t)
+                    gone += 1; freed += m.get("bytes") or 0
+                except Exception: skipped += 1
+            else: skipped += 1
+        e["kind"] = "deleted"; e["what"] = e["what"].replace(" to the Trash", "") .replace("Moved", "Deleted", 1) + " for good"
+        save_history(h)
+    return {"ok": True, "deleted": gone, "bytes": freed, "skipped": skipped, "mac_free": mac_free()}
+
+def batch_retrash_items(eid):
+    with HLOCK: h = load_history()
+    e = next((x for x in h["entries"] if x.get("id") == eid), None)
+    if not e or e.get("kind") != "restored": return None
+    items = []
+    for m in e.get("moved", []):
+        o = m.get("orig")
+        if not o or not os.path.lexists(o): continue
+        why = m.get("why") or ("clutter" if os.path.basename(o) in CLUTTER_NAMES else ("copy" if m.get("kept") else None))
+        if why == "duplicate": why = "copy" if m.get("kept") else "duplicate"
+        if why: items.append({"path": o, "why": why, "keep": m.get("kept")})
+    return items
+
+def history_remove(eid):
+    with HLOCK:
+        h = load_history(); n = len(h["entries"])
+        h["entries"] = [x for x in h["entries"] if x.get("id") != eid]
+        save_history(h)
+    return {"ok": len(h["entries"]) < n}
 
 def empty_trash():
     before = mac_free(); pending_trash = trash_size()
@@ -987,6 +1070,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if u.path == "/api/groups":
             d = g("days"); return self._send(200, search_groups(g("q", ""), g("kind"), g("root"), int(d) if d else None))
         if u.path == "/api/pins": return self._send(200, pins_view())
+        if u.path == "/api/batch": return self._send(200, batch_view(g("id", "")))
         if u.path == "/api/destinations": return self._send(200, destinations())
         if u.path == "/api/search":
             d = g("days"); return self._send(200, search(g("q", ""), g("kind"), g("root"), int(d) if d else None))
@@ -1028,6 +1112,23 @@ class H(http.server.BaseHTTPRequestHandler):
                          "started": time.time(), "free_before": mac_free()}
             threading.Thread(target=trash_job, args=(jid, items[:50000]), daemon=True).start()
             return self._send(200, {"ok": True, "id": jid})
+        if self.path == "/api/batchdelete":
+            if body.get("confirm") is not True: return self._send(400, {"ok": False, "message": "Confirmation required."})
+            if not use_grant(body.get("grant")):
+                return self._send(401, {"ok": False, "message": "Deleting for good needs your Touch ID or Mac password, in the Mac Map app."})
+            return self._send(200, batch_delete(body.get("id", "")))
+        if self.path == "/api/batchretrash":
+            items = batch_retrash_items(body.get("id", ""))
+            if not items: return self._send(400, {"ok": False, "message": "None of these files are back in place to move again."})
+            if body.get("confirm") is not True: return self._send(400, {"ok": False, "message": "Confirmation required."})
+            if not use_grant(body.get("grant")):
+                return self._send(401, {"ok": False, "message": "Moving files needs your Touch ID or Mac password, in the Mac Map app."})
+            jid = secrets.token_hex(6)
+            JOBS[jid] = {"id": jid, "total": len(items), "done": 0, "bytes": 0, "errors": [], "current": "", "finished": False, "started": time.time(), "free_before": mac_free()}
+            threading.Thread(target=trash_job, args=(jid, items), daemon=True).start()
+            return self._send(200, {"ok": True, "id": jid})
+        if self.path == "/api/historyremove":
+            return self._send(200, history_remove(body.get("id", "")))
         if self.path == "/api/pin":
             return self._send(200, {"ok": set_pin(body.get("path", ""), bool(body.get("on")))})
         if self.path == "/api/movejob":

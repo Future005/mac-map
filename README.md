@@ -32,7 +32,7 @@ Finder shows one folder at a time. Spotlight finds a file but doesn't tell you t
 | **Project clutter** | `node_modules`, `.venv`, build folders you can delete and rebuild any time. |
 | **Places** | Your own labelled map of where things live, from `config/places.json`. Folders that exist only on an external drive carry a gentle "only copy, keep a backup" tag. |
 | **External drive catalogue** | Search files on your drive even when it's unplugged. |
-| **History and restore** | Every clean-up is recorded with its exact Trash location. Restore puts every file back exactly where it was. |
+| **History and restore** | Every clean-up is recorded with its exact Trash location. Open any entry to see each file, where it came from and where it is now. Restore asks first, then shows exactly which folders things went back to. Delete a batch for good, move a restored batch to the Trash again, or remove the record. |
 | **Stays fresh** | Watches your folders with macOS FSEvents, so it updates in place instead of rescanning on every launch. |
 | **Light and dark** | "Paper" and "Slate" palettes follow your system setting. |
 
