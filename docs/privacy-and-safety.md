@@ -4,7 +4,7 @@
 - **File and folder names, sizes and dates** in the folders you list in `config/places.json`.
 - **Git status** of folders in your project folders (`git status`, run locally).
 - **Words inside documents** only when you search, through macOS Spotlight, the same index Finder uses.
-- **File bytes** only to fingerprint candidate duplicates (same size, over 1 MB) and to re-check them before moving.
+- **File bytes** only to fingerprint candidate duplicates (same size) and to re-check them before moving. In search, only files in your results that share a size are fingerprinted.
 
 It does not open your photos to look at them, read your email or messages, or index anything outside the folders you choose.
 
@@ -28,6 +28,8 @@ Code, docs and screenshots made from invented sample files. Your settings (`conf
 | Moves to the Trash only, records exact locations | engine |
 | Restore from History | engine |
 | Empty Trash needs Touch ID and a warning | app + engine |
+| Cleaning from Search: you pick the file to keep; identical copies re-checked byte by byte | interface + engine |
+| Move to…: Touch ID, never overwrites, only inside your home folder or drive (not Library or hidden folders), Undo | app + engine |
 
 The engine refuses a move request without a grant (HTTP 401), even if someone calls the API directly.
 

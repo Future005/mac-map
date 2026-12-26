@@ -22,7 +22,10 @@ Finder shows one folder at a time. Spotlight finds a file but doesn't tell you t
 
 | | |
 |---|---|
-| **Search** | File and folder names as you type, plus the words *inside* your documents (through macOS Spotlight). Filters for docs, images, code and more. Quick Look-style previews. Press ⌘K from anywhere. |
+| **Search** | Type one word: it checks file and folder names, plus the words *inside* your PDFs and documents (through macOS Spotlight). Filters for docs, images, code and more. Previews. Press ⌘K from anywhere. |
+| **Copies and versions, right in search** | Identical copies are grouped into one row ("5 identical copies") with every folder listed. Files that look like versions (`v2`, `(1)`, `copy`, `final`…) are grouped too, and Mac Map asks: *same file, or different versions?* It shows which ones are byte-for-byte identical, which are newer, and lets you keep one and bin the rest. |
+| **Pin** | Pin any result to find it again: pinned files come first in search and sit on the Overview. Pins follow a file when you move it. |
+| **Move to…** | Move a file or a ticked group into one of your Places or any folder you pick. Never overwrites, asks for Touch ID, and Undo puts it back. |
 | **Where you left off** | Your code projects, most recent first, with git status: unsaved changes, not pushed, last edited. Open in Cursor, VS Code, Terminal or Finder. |
 | **Storage** | Free space, what's using it (photos, projects, downloads…), and your external drive's free space. |
 | **Duplicates** | Finds files that are *byte-for-byte* identical, grouped by folder pair so you decide which folder keeps its copy. |
@@ -32,6 +35,8 @@ Finder shows one folder at a time. Spotlight finds a file but doesn't tell you t
 | **History and restore** | Every clean-up is recorded with its exact Trash location. Restore puts every file back exactly where it was. |
 | **Stays fresh** | Watches your folders with macOS FSEvents, so it updates in place instead of rescanning on every launch. |
 | **Light and dark** | "Paper" and "Slate" palettes follow your system setting. |
+
+![Copies and versions grouped in search](docs/screenshots/copies-and-versions.png)
 
 <table><tr>
 <td><img src="docs/screenshots/search.png" alt="Search"></td>
@@ -56,12 +61,13 @@ More detail: [docs/privacy-and-safety.md](docs/privacy-and-safety.md).
 
 Mac Map never deletes anything. It only **moves files to the Trash**, and only when you ask.
 
-1. **Nothing is pre-selected.** You tick what goes, group by group or everything at once with **Select all**.
+1. **Nothing is pre-selected.** You tick what goes, group by group or everything at once with **Select all**. In search, you always pick the file to keep first.
 2. **Proof before you choose.** Duplicates must match on size, then on a full BLAKE2 fingerprint of every byte.
 3. **Checked again just before moving.** Each copy is compared byte by byte with the copy that stays. If anything changed, it's skipped.
 4. **The last copy never moves.**
 5. **Touch ID or your Mac password** is required, enforced by the engine itself, not just the button. Someone sitting at your unlocked Mac can browse, but can't clear anything.
 6. **Restore** puts every file back from History until you empty the Trash. Emptying the Trash asks for Touch ID again and warns you first.
+7. **Moving files** (Move to…) also needs Touch ID, never overwrites (a clash becomes "name 2"), stays inside your home folder or drive, and can be undone from History.
 
 <img src="docs/screenshots/done.png" alt="Moved to Trash, with Restore" width="640">
 

@@ -78,7 +78,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
     // ---------- Touch ID / password ----------
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
-        guard let body = m.body as? [String: Any], body["type"] as? String == "auth" else { return }
+        guard let body = m.body as? [String: Any] else { return }
+        if body["type"] as? String == "pickFolder" { pickFolder((body["cb"] as? String) ?? "__macmapPick"); return }
+        guard body["type"] as? String == "auth" else { return }
         let reason = (body["reason"] as? String) ?? "approve this clean-up"
         let cb = (body["cb"] as? String) ?? "__macmapAuth"
         let ctx = LAContext()
@@ -94,6 +96,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                 if let d = data, let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] { grant = j["grant"] as? String }
                 DispatchQueue.main.async { self.reply(cb, grant, grant == nil ? "Couldn't confirm with Mac Map" : nil) }
             }.resume()
+        }
+    }
+    // Native folder picker for "Move to…". Returns the chosen path (or null) to the page.
+    func pickFolder(_ cb: String) {
+        let p = NSOpenPanel()
+        p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true; p.allowsMultipleSelection = false
+        p.prompt = "Move Here"; p.message = "Choose where to move it"
+        p.directoryURL = URL(fileURLWithPath: home)
+        p.beginSheetModal(for: window) { resp in
+            var arg = "null"
+            if resp == .OK, let url = p.url,
+               let d = try? JSONSerialization.data(withJSONObject: [url.path]), let js = String(data: d, encoding: .utf8) {
+                arg = String(js.dropFirst().dropLast())          // a safely quoted JS string
+            }
+            self.web.evaluateJavaScript("window.\(cb) && window.\(cb)(\(arg))")
         }
     }
     func reply(_ cb: String, _ grant: String?, _ error: String?) {

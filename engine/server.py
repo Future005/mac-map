@@ -8,7 +8,7 @@ Files are only ever moved to the Trash when you ask, after Touch ID, and can be
 restored from History until the Trash is emptied.
 """
 import hashlib, http.server, json, os, re, secrets, shutil, subprocess, sys, tempfile, threading, time, urllib.parse
-VERSION = "5.0"
+VERSION = "5.1"
 APP_SECRET = os.environ.get("MACMAP_APP_SECRET", "")
 RUNNER = os.environ.get("MACMAP_RUNNER", "Terminal")
 
@@ -172,6 +172,7 @@ def search(q, kind=None, root=None, days=None, limit=80):
         s = score(q, e[0])
         if s < 0: continue
         s -= e[2].count(os.sep) * 2          # shallower = more likely what you want
+        if e[2] in PINS: s += 2000            # pinned files come first
         if e[3] == "folder": s += 30
         (strong if s >= 150 else fuzzy).append((s, e))
     strong.sort(key=lambda x: -x[0])
@@ -182,7 +183,7 @@ def search(q, kind=None, root=None, days=None, limit=80):
 def entry(e):
     p = e[2]
     return {"name": e[1], "path": p, "kind": e[3], "size": e[4], "mtime": e[5], "root": e[6], "offline": e[6] == OFFLINE,
-            "parent": pretty(os.path.dirname(p))}
+            "parent": pretty(os.path.dirname(p)), "pinned": p in PINS}
 
 def pretty(p):
     return p.replace(HOME, "~", 1) if p.startswith(HOME) else p
@@ -533,9 +534,15 @@ def cleanup_state():
             "clutter": {k: CLUT[k] for k in ("at", "running", "total")} | {"items": CLUT["items"]}}
 
 # ---------- Move to Trash (only for verified duplicates and rebuildable folders) ----------
-def trash_ok(path, why):
+def trash_ok(path, why, keep=None):
     """Returns (ok, message, kept_copy)."""
     if not allowed(path) or not os.path.exists(path): return False, "Not found or not part of Mac Map.", None
+    if why in ("copy", "version"):   # chosen from a group in Search, always with a file you keep
+        if not os.path.isfile(path): return False, "Only files can be cleaned from Search.", None
+        if not keep or keep == path or not os.path.isfile(keep) or not allowed(keep):
+            return False, "Pick the file to keep first.", None
+        if why == "copy" and not same_bytes(keep, path): return False, "No longer identical to the copy you kept, so it stays.", None
+        return True, "", keep
     if why == "clutter":
         if os.path.basename(path) not in CLUTTER_NAMES or not os.path.isdir(path): return False, "Only rebuildable folders can be cleaned here.", None
         return True, "", None
@@ -602,7 +609,7 @@ def history_view():
     es = sorted(h["entries"], key=lambda e: -e["t"])
     now = time.time(); lt = time.localtime(now)
     day0 = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1)); week0 = day0 - 6 * 86400
-    done = [e for e in es if e.get("kind") not in ("in Trash", "restored", "note")]
+    done = [e for e in es if e.get("kind") not in ("in Trash", "restored", "note", "moved", "move undone")]
     tot = lambda lst: sum(e["bytes"] for e in lst)
     days = {}
     for e in done:
@@ -637,11 +644,12 @@ def trash_job(jid, items):
     for it in items:
         p, why = it.get("path", ""), it.get("why", "")
         job["current"] = os.path.basename(p)
-        ok, msg, keeper = trash_ok(p, why)
+        ok, msg, keeper = trash_ok(p, why, it.get("keep"))
         where = None
+        b = sizes.get(p) or (os.path.getsize(p) if os.path.isfile(p) else 0)
         if ok: ok, msg, where = move_to_trash(p)
         if ok:
-            b = sizes.get(p, 0); job["bytes"] += b; moved.append({"path": p, "why": why, "bytes": b, "trash": where, "kept": keeper})
+            job["bytes"] += b; moved.append({"path": p, "why": why, "bytes": b, "trash": where, "kept": keeper})
         else: job["errors"].append({"path": p, "message": msg})
         job["done"] += 1
         # keep lists in sync as we go
@@ -652,8 +660,9 @@ def trash_job(jid, items):
     for g in DUPS["groups"]: g["wasted"] = g["size"] * (len(g["files"]) - 1)
     DUPS["wasted"] = sum(g["wasted"] for g in DUPS["groups"]); CLUT["total"] = sum(i["size"] for i in CLUT["items"])
     if moved:
-        nd = sum(1 for m in moved if m["why"] == "duplicate"); nc = len(moved) - nd
-        parts = ([f"{nd} duplicate{'s' if nd > 1 else ''}"] if nd else []) + ([f"{nc} project folder{'s' if nc > 1 else ''}"] if nc else [])
+        nd = sum(1 for m in moved if m["why"] in ("duplicate", "copy")); nv = sum(1 for m in moved if m["why"] == "version"); nc = len(moved) - nd - nv
+        parts = ([f"{nd} duplicate{'s' if nd > 1 else ''}"] if nd else []) + ([f"{nv} older version{'s' if nv > 1 else ''}"] if nv else []) + \
+                ([f"{nc} project folder{'s' if nc > 1 else ''}"] if nc else [])
         with HLOCK:
             h = load_history()
             h["entries"].append({"id": jid, "t": time.time(), "what": "Moved " + " and ".join(parts) + " to the Trash", "bytes": job["bytes"],
@@ -661,19 +670,22 @@ def trash_job(jid, items):
                                  "moved": [{"orig": m["path"], "trash": m["trash"], "kept": m["kept"], "bytes": m["bytes"]} for m in moved]})
             save_history(h)
     job.update(finished=True, current="", trash=trash_size(), mac_free=mac_free())
+    if moved: apply_changes([{"path": os.path.dirname(m["path"])} for m in moved])
 
 def restore_entry(eid):
     with HLOCK:
         h = load_history()
         e = next((x for x in h["entries"] if x.get("id") == eid), None)
-        if not e or e.get("kind") != "in Trash": return {"ok": False, "message": "Nothing to restore for that clean-up."}
+        if not e or e.get("kind") not in ("in Trash", "moved"): return {"ok": False, "message": "Nothing to restore for that clean-up."}
+        was_move = e.get("kind") == "moved"
         back, missing = 0, 0
         for m in e.get("moved", []):
             t, o = m.get("trash"), m.get("orig")
             if t and os.path.lexists(t) and not os.path.lexists(o):
                 os.makedirs(os.path.dirname(o), exist_ok=True); shutil.move(t, o); back += 1
             else: missing += 1
-        e["kind"] = "restored"; e["what"] = e["what"].replace("Moved", "Restored", 1).replace(" to the Trash", "")
+        if was_move: e["kind"] = "move undone"; e["what"] = "Undid: " + e["what"]
+        else: e["kind"] = "restored"; e["what"] = e["what"].replace("Moved", "Restored", 1).replace(" to the Trash", "")
         save_history(h)
     threading.Thread(target=scan, daemon=True).start()
     return {"ok": True, "restored": back, "missing": missing}
@@ -768,6 +780,154 @@ def apply_changes(changes):
         debounce("sizes", 600, sizes_job)
     return touched
 
+# ---------- 9. Search extras: copies and versions, pins, Move to ----------
+import re
+_VER = [r"\s*\(\d+\)$", r"[\s_\-.]*(copy|kopie)(\s*\d+)?$", r"[\s_\-.]*v(er(sion)?)?\s*\d+(\.\d+)*$",
+        r"[\s_\-.]*(final|latest|new|old|draft|edited|updated|real|backup|bak|revised|rev\s*\d*)$",
+        r"[\s_\-.]*\d{4}[-_.]\d{2}[-_.]\d{2}$", r"[\s_\-]+\d{1,2}$"]
+def base_name(name):
+    """'Resume_v2 (1).pdf', 'resume FINAL final.pdf', 'Resume - copy.pdf' -> 'resume'"""
+    stem = os.path.splitext(name.lower())[0]; s = stem
+    for _ in range(5):
+        before = s
+        for rx in _VER: s = re.sub(rx, "", s)
+        if s == before: break
+    return re.sub(r"[\s_\-.]+", " ", s).strip()
+
+HCACHE = {}
+def quick_hash(p, size, mtime):
+    k = f"{p}|{size}|{int(mtime)}"
+    if k in HCACHE: return HCACHE[k]
+    if not HCACHE.get("__loaded"):
+        try: HCACHE.update(json.load(open(HASH_FILE)))
+        except Exception: pass
+        HCACHE["__loaded"] = True
+        if k in HCACHE: return HCACHE[k]
+    try: h = file_hash(p)
+    except OSError: return None
+    HCACHE[k] = h; return h
+
+def search_groups(q, kind=None, root=None, days=None):
+    """Groups the files in a search result: identical copies (same bytes) and versions (same name apart from v2, (1), copy, final…)."""
+    res = search(q, kind, root, days, limit=200)
+    files = [r for r in res if r["kind"] != "folder" and not r["offline"] and r["size"] > 0 and os.path.isfile(r["path"])]
+    by_size = {}
+    for r in files: by_size.setdefault(r["size"], []).append(r)
+    hashes = {}; budget = 4 << 30; spent = 0
+    for sz, lst in by_size.items():
+        if len(lst) < 2: continue
+        for r in lst:
+            if spent + sz > budget: break
+            h = quick_hash(r["path"], r["size"], r["mtime"]); spent += sz
+            if h: hashes[r["path"]] = h
+    def label(lst):
+        cnt = {}
+        for r in lst:
+            h = hashes.get(r["path"])
+            if h: cnt[h] = cnt.get(h, 0) + 1
+        out = []
+        for r in sorted(lst, key=lambda r: -r["mtime"]):
+            h = hashes.get(r["path"]); same = cnt.get(h, 1) - 1 if h else 0
+            size_twins = [x for x in lst if x is not r and x["size"] == r["size"]]
+            out.append({**r, "hash": (h or "")[:12], "identical": same,
+                        "same_size_different": bool(size_twins) and same == 0})
+        if out: out[0]["newest"] = True
+        return out
+    copies = {}
+    for r in files:
+        h = hashes.get(r["path"])
+        if h: copies.setdefault(h, []).append(r)
+    vers = {}
+    for r in files:
+        b = base_name(r["name"])
+        if len(b) >= 2: vers.setdefault((b, r["kind"]), []).append(r)
+    groups, covered = [], set()
+    for (b, k), lst in vers.items():
+        contents = {hashes.get(r["path"], r["path"]) for r in lst}
+        if len(lst) < 2 or len(contents) < 2: continue
+        names = sorted({r["name"] for r in lst})
+        groups.append({"type": "versions", "title": b, "files": label(lst), "names": len(names),
+                       "folders": len({r["parent"] for r in lst}), "bytes": sum(r["size"] for r in lst)})
+        covered |= {r["path"] for r in lst}
+    for h, lst in copies.items():
+        if len(lst) < 2 or all(r["path"] in covered for r in lst): continue
+        groups.append({"type": "copies", "title": lst[0]["name"], "files": label(lst), "size": lst[0]["size"],
+                       "folders": len({r["parent"] for r in lst}), "extra": lst[0]["size"] * (len(lst) - 1)})
+    order = {r["path"]: i for i, r in enumerate(res)}
+    groups.sort(key=lambda g: min(order.get(f["path"], 999) for f in g["files"]))
+    return {"groups": groups}
+
+PINS_FILE = os.path.join(APPDATA, "pins.json")
+try: PINS = set(json.load(open(PINS_FILE)))
+except Exception: PINS = set()
+def set_pin(path, on):
+    if on:
+        if not (allowed(path) or path.startswith(SSD + os.sep)): return False
+        PINS.add(path)
+    else: PINS.discard(path)
+    _save_json(PINS_FILE, sorted(PINS)); CONT["data"] = None; return True
+def pins_view():
+    with LOCK: idx = {e[2]: e for e in INDEX if e[2] in PINS}
+    out = []
+    for p in sorted(PINS):
+        if p in idx: out.append(entry(idx[p]))
+        elif os.path.exists(p):
+            st = os.stat(p); out.append({"name": os.path.basename(p), "path": p, "kind": kind_of(os.path.basename(p), os.path.isdir(p)), "size": st.st_size,
+                                         "mtime": st.st_mtime, "root": "", "offline": False, "parent": pretty(os.path.dirname(p)), "pinned": True})
+        else:
+            out.append({"name": os.path.basename(p), "path": p, "kind": kind_of(os.path.basename(p), False), "size": 0, "mtime": 0, "root": "",
+                        "offline": p.startswith(SSD + os.sep), "missing": not p.startswith(SSD + os.sep), "parent": pretty(os.path.dirname(p)), "pinned": True})
+    return out
+
+def dest_ok(dest):
+    """Where Move to… may put things: your home folder or the external drive, never Library or hidden folders."""
+    rp = os.path.realpath(dest)
+    if not os.path.isdir(rp): return False, "That folder doesn't exist."
+    inside = rp.startswith(os.path.realpath(HOME) + os.sep) or (os.path.isdir(SSD) and rp.startswith(os.path.realpath(SSD) + os.sep)) or rp == os.path.realpath(SSD)
+    if not inside: return False, "Pick a folder inside your home folder or on your drive."
+    rel = os.path.relpath(rp, os.path.realpath(HOME)) if rp.startswith(os.path.realpath(HOME)) else ""
+    if rel.split(os.sep)[0] == "Library" or any(part.startswith(".") for part in rel.split(os.sep) if part and part != "."):
+        return False, "Mac Map doesn't move things into Library or hidden folders."
+    return True, ""
+def destinations():
+    out, seen = [], set()
+    for sec in CFG.get("places", []):
+        for it in sec.get("items", []):
+            p = X(it["path"])
+            if p not in seen and os.path.isdir(p) and dest_ok(p)[0]: seen.add(p); out.append({"title": it.get("title") or os.path.basename(p), "path": p, "pretty": pretty(p)})
+    for label_, r in ROOTS:
+        if r not in seen and os.path.isdir(r) and dest_ok(r)[0]: seen.add(r); out.append({"title": label_, "path": r, "pretty": pretty(r)})
+    return out
+def move_job(jid, items, dest):
+    job = JOBS[jid]; moved = []
+    for p in items:
+        job["current"] = os.path.basename(p)
+        try:
+            if not allowed(p) or not os.path.lexists(p): raise ValueError("Not found or not part of Mac Map.")
+            rp, rd = os.path.realpath(p), os.path.realpath(dest)
+            if os.path.dirname(rp) == rd: raise ValueError("It's already in that folder.")
+            if rd == rp or rd.startswith(rp + os.sep): raise ValueError("A folder can't go inside itself.")
+            base = os.path.basename(p); t = os.path.join(dest, base); i = 2
+            while os.path.lexists(t):            # never overwrite: "Report 2.pdf"
+                b, e = os.path.splitext(base); t = os.path.join(dest, f"{b} {i}{e}"); i += 1
+            shutil.move(p, t)
+            moved.append({"orig": p, "trash": t, "kept": None, "bytes": 0})
+            if p in PINS: PINS.discard(p); PINS.add(t); _save_json(PINS_FILE, sorted(PINS))
+        except PermissionError:
+            STATE["needs_fda"] = True; job["errors"].append({"path": p, "message": "macOS blocked this. Turn on Full Disk Access for " + RUNNER + "."})
+        except Exception as ex:
+            job["errors"].append({"path": p, "message": str(ex)})
+        job["done"] += 1
+    if moved:
+        n = len(moved)
+        with HLOCK:
+            h = load_history()
+            h["entries"].append({"id": jid, "t": time.time(), "what": f"Moved {n} item{'s' if n > 1 else ''} to {pretty(dest)}", "bytes": 0,
+                                 "kind": "moved", "source": "Mac Map", "moved": moved})
+            save_history(h)
+        apply_changes([{"path": os.path.dirname(m["orig"])} for m in moved] + [{"path": dest}])
+    job.update(finished=True, current="", moved=[m["trash"] for m in moved])
+
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def _ok_origin(self):
@@ -822,6 +982,10 @@ class H(http.server.BaseHTTPRequestHandler):
         if u.path == "/api/job":
             j = JOBS.get(g("id", ""))
             return self._send(200 if j else 404, j or {"error": "no job"})
+        if u.path == "/api/groups":
+            d = g("days"); return self._send(200, search_groups(g("q", ""), g("kind"), g("root"), int(d) if d else None))
+        if u.path == "/api/pins": return self._send(200, pins_view())
+        if u.path == "/api/destinations": return self._send(200, destinations())
         if u.path == "/api/search":
             d = g("days"); return self._send(200, search(g("q", ""), g("kind"), g("root"), int(d) if d else None))
         self._send(404, {"error": "not found"})
@@ -861,6 +1025,19 @@ class H(http.server.BaseHTTPRequestHandler):
             JOBS[jid] = {"id": jid, "total": len(items[:2000]), "done": 0, "bytes": 0, "errors": [], "current": "", "finished": False,
                          "started": time.time(), "free_before": mac_free()}
             threading.Thread(target=trash_job, args=(jid, items[:2000]), daemon=True).start()
+            return self._send(200, {"ok": True, "id": jid})
+        if self.path == "/api/pin":
+            return self._send(200, {"ok": set_pin(body.get("path", ""), bool(body.get("on")))})
+        if self.path == "/api/movejob":
+            items = [p for p in body.get("items", []) if isinstance(p, str)][:500]; dest = body.get("dest", "")
+            if body.get("confirm") is not True or not items: return self._send(400, {"ok": False, "message": "Confirmation required."})
+            ok, msg = dest_ok(dest)
+            if not ok: return self._send(400, {"ok": False, "message": msg})
+            if not use_grant(body.get("grant")):
+                return self._send(401, {"ok": False, "message": "Moving files needs your Touch ID or Mac password, in the Mac Map app."})
+            jid = secrets.token_hex(6)
+            JOBS[jid] = {"id": jid, "total": len(items), "done": 0, "bytes": 0, "errors": [], "current": "", "finished": False, "started": time.time()}
+            threading.Thread(target=move_job, args=(jid, items, dest), daemon=True).start()
             return self._send(200, {"ok": True, "id": jid})
         if self.path == "/api/settings":
             panes = {"fda": "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles",

@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.1
+- **Copies and versions in search.** Identical copies in your results are grouped into one row with every folder listed. Files that look like versions (v1, v2, (1), copy, final…) are grouped and Mac Map asks whether they're the same file or different versions, marking which are byte-for-byte identical, newer, or different. Keep one, bin the rest (Touch ID, Restore).
+- **Pin** results: pinned files come first in search and appear on the Overview.
+- **Move to…** a Place or any folder (native folder picker). Needs Touch ID, never overwrites, Undo from History.
+
 ## 5.0 — first public release
 - Settings moved to `config/places.json` (private, ignored by Git) with a documented example. No folder names are built in.
 - Watches folders with macOS FSEvents. Changes are applied in place, and the app replays every change since it last ran instead of rescanning on launch. Results of the duplicate and clutter checks are kept between launches.

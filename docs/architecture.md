@@ -35,6 +35,17 @@ Mac Map.app (Swift)                     engine/server.py (Python stdlib)
 3. Group by folder pair; you choose which folder keeps its copy.
 4. At the moment of moving, `same_bytes()` compares the copy against the one that stays, byte by byte. Any difference: skipped.
 
+## Copies and versions in search
+- `/api/groups` takes the same query as `/api/search` and looks only at the files in that result.
+- Files sharing a size are fingerprinted (BLAKE2b, cached); same fingerprint = identical copies.
+- `base_name()` strips version marks (`v2`, `(1)`, `copy`, `final`, dates) so `Resume_v2.pdf` and `Resume - final.pdf` group as versions of "resume".
+- Each file is labelled newest / identical to N others / same size, different content / different content.
+- Binning from a group sends `why: "copy"` (re-checked byte by byte against the kept file) or `why: "version"`, always with `keep`.
+
+## Pins and Move to…
+- Pins live in `pins.json`; pinned files get a large search boost and show on the Overview.
+- `/api/movejob` needs a Touch ID grant, accepts destinations inside your home folder or drive only (`dest_ok`), never overwrites, and records the move in History so Undo puts things back.
+
 ## Moving to the Trash
 - The page asks the app for approval (`window.webkit.messageHandlers.macmap.postMessage({type:"auth"})`).
 - The app runs `LAContext.evaluatePolicy(.deviceOwnerAuthentication)` — Touch ID or your password.
