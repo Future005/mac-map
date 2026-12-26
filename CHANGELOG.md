@@ -4,6 +4,7 @@
 - Settings moved to `config/places.json` (private, ignored by Git) with a documented example. No folder names are built in.
 - Watches folders with macOS FSEvents. Changes are applied in place, and the app replays every change since it last ran instead of rescanning on launch. Results of the duplicate and clutter checks are kept between launches.
 - "Only copy · keep a backup" tag for places that exist in one place only, and a gentle reminder on the external-drive line.
+- **Select all** for duplicates and project folders: one click ticks every group (each keeps its chosen folder's copy); partial selections show as a dash.
 - Installer works from wherever you clone the repo and checks for the Command Line Tools and Python.
 
 ## 4.0

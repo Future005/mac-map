@@ -56,7 +56,7 @@ More detail: [docs/privacy-and-safety.md](docs/privacy-and-safety.md).
 
 Mac Map never deletes anything. It only **moves files to the Trash**, and only when you ask.
 
-1. **Nothing is pre-selected.** You tick what goes.
+1. **Nothing is pre-selected.** You tick what goes, group by group or everything at once with **Select all**.
 2. **Proof before you choose.** Duplicates must match on size, then on a full BLAKE2 fingerprint of every byte.
 3. **Checked again just before moving.** Each copy is compared byte by byte with the copy that stays. If anything changed, it's skipped.
 4. **The last copy never moves.**
