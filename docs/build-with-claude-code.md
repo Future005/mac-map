@@ -6,7 +6,7 @@ Mac Map is designed so you can clone it and ask Claude Code to build and tailor 
 1. Install the Command Line Tools if you haven't: `xcode-select --install`.
 2. Clone and open the folder:
    ```bash
-   git clone https://github.com/<your-username>/mac-map.git
+   git clone https://github.com/Future005/mac-map.git
    cd mac-map
    claude
    ```

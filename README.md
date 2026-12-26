@@ -70,7 +70,7 @@ Mac Map never deletes anything. It only **moves files to the Trash**, and only w
 **You need:** macOS 12 or newer and Apple's free Command Line Tools (Swift and Python 3). The installer offers to install them if they're missing.
 
 ```bash
-git clone https://github.com/<your-username>/mac-map.git
+git clone https://github.com/Future005/mac-map.git
 cd mac-map
 ./install.command
 ```
