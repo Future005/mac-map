@@ -434,7 +434,7 @@ async function runSearch(){const qi=$("#q");if(!qi||!$("#lists"))return;const q=
   let h=`<div id="groups"></div><div class="list"><div class="ghead"><span>By name</span><span>${names.length}</span></div>${names.length?names.map((e,i)=>rowHTML(e,i,q,false)).join(""):'<div class="empty" style="padding:20px">No names match</div>'}`;
   if(inside)h+=`<div class="ghead" id="inHead"><span>Inside documents</span><span class="spin" style="display:inline-block;width:12px;height:12px;border:2px solid var(--t3);border-right-color:transparent;border-radius:50%;animation:sp .7s linear infinite"></span></div><div id="inside"></div>`;
   $("#lists").innerHTML=h+"</div>";bind();setSel(names.length?0:-1,false);
-  if(q.length>=2&&names.filter(e=>e.kind!=="folder").length>1)api("/api/groups?"+p).then(g=>{if(my===seq){GROUPS=g.groups||[];drawGroups(q)}}).catch(()=>{});else GROUPS=[];
+  if(q.length>=2&&names.filter(e=>e.kind!=="folder").length>1)api("/api/groups?"+p).then(g=>{if(my===seq){GROUPS=g.groups||[];GSHOW=5;drawGroups(q)}}).catch(()=>{});else GROUPS=[];
   if(inside){const ins=await api("/api/content?q="+encodeURIComponent(q)).catch(()=>[]);if(my!==seq)return;
     const known=new Set(names.map(e=>e.path));const add=ins.filter(e=>!known.has(e.path)&&(kind==="all"||e.kind===kind));const base=rows.length;rows=rows.concat(add);
     $("#inHead").innerHTML=`<span>Inside documents</span><span>${add.length}</span>`;
@@ -459,11 +459,11 @@ document.addEventListener("keydown",e=>{const inQ=document.activeElement===$("#q
   else if(e.key==="Enter"&&rows[sel]){e.preventDefault();e.metaKey&&!rows[sel].offline?act(rows[sel].path,"reveal"):openRow(rows[sel])}});
 
 /* ---------- copies and versions in search ---------- */
-let GROUPS=[];const GST={};
+let GROUPS=[];const GST={};let GSHOW=5;
 const gkey=g=>g.type+":"+g.title+":"+g.files.length;
 function gstate(g){const k=gkey(g);if(!GST[k])GST[k]={open:false,keep:g.files[0].path,tick:new Set(),decided:null};return GST[k]}
 function drawGroups(q){const el=$("#groups");if(!el)return;if(!GROUPS.length){el.innerHTML="";return}
-  el.innerHTML=`<div class="ghead" style="border-top:0;padding:0 2px 8px"><span>Copies and versions</span><span>${GROUPS.length}</span></div>`+GROUPS.map((g,gi)=>{const st=gstate(g);const n=g.files.length;
+  el.innerHTML=`<div class="ghead" style="border-top:0;padding:0 2px 8px"><span>Copies and versions</span><span>${GROUPS.length}</span></div>`+GROUPS.slice(0,GSHOW).map((g,gi)=>{const st=gstate(g);const n=g.files.length;
     const ident=g.files.filter(f=>f.identical>0).length;
     const title=g.type==="copies"?`${esc(g.title)} · <b>${n} identical copies</b>`:`“${esc(g.title)}” · <b>${n} files that look like versions</b>`;
     const meta=g.type==="copies"?`Same bytes in every copy · ${g.folders} folder${g.folders>1?"s":""} · ${gb(g.extra)} taken by extra copies`:
@@ -484,7 +484,8 @@ function drawGroups(q){const el=$("#groups");if(!el)return;if(!GROUPS.length){el
       const tb=g.files.filter(f=>st.tick.has(f.path)).reduce((a,f)=>a+f.size,0);
       h+=`<div class="gact"><span class="l"><button class="btn ghost" data-gq="same">Tick identical copies</button>${g.type==="versions"?'<button class="btn ghost" data-gq="all">Tick all but the kept one</button>':""}${st.tick.size?'<button class="btn ghost" data-gq="none">Clear</button>':""}</span>
         <span class="l"><span class="gm" style="align-self:center;margin-right:4px">${st.tick.size?`${st.tick.size} ticked · ${gb(tb)}`:"Tick what can go"}</span><button class="btn" data-gmove ${st.tick.size?"":"disabled"}>${ic("move")}Move to…</button><button class="btn danger" data-gtrash ${st.tick.size?"":"disabled"}>Move to Trash</button></span></div>`}
-    return h+"</div>"}).join("");
+    return h+"</div>"}).join("")+(GROUPS.length>GSHOW?`<button class="btn ghost" id="gmore" style="margin:0 0 12px">Show ${GROUPS.length-GSHOW} more</button>`:"");
+  const gm=$("#gmore");if(gm)gm.onclick=()=>{GSHOW+=10;drawGroups(q)};
   $$("#groups .grp").forEach(card=>{const g=GROUPS[+card.dataset.g];const st=gstate(g);
     card.querySelector("[data-gx]").onclick=()=>{st.open=!st.open;drawGroups(q)};
     card.querySelectorAll("[data-gv]").forEach(b=>b.onclick=()=>{st.decided=b.dataset.gv;st.open=b.dataset.gv==="choose";drawGroups(q)});

@@ -838,7 +838,9 @@ def search_groups(q, kind=None, root=None, days=None):
         h = hashes.get(r["path"])
         if h: copies.setdefault(h, []).append(r)
     vers = {}
+    in_proj = lambda p: any(p.startswith(d + os.sep) for d in PROJECT_DIRS)
     for r in files:
+        if in_proj(r["path"]): continue      # same-named assets in different code projects aren't versions
         b = base_name(r["name"])
         if len(b) >= 2: vers.setdefault((b, r["kind"]), []).append(r)
     groups, covered = [], set()
