@@ -1022,9 +1022,9 @@ class H(http.server.BaseHTTPRequestHandler):
             if not use_grant(body.get("grant")):
                 return self._send(401, {"ok": False, "message": "Moving files needs your Touch ID or Mac password, in the Mac Map app."})
             jid = secrets.token_hex(6)
-            JOBS[jid] = {"id": jid, "total": len(items[:2000]), "done": 0, "bytes": 0, "errors": [], "current": "", "finished": False,
+            JOBS[jid] = {"id": jid, "total": len(items[:50000]), "done": 0, "bytes": 0, "errors": [], "current": "", "finished": False,
                          "started": time.time(), "free_before": mac_free()}
-            threading.Thread(target=trash_job, args=(jid, items[:2000]), daemon=True).start()
+            threading.Thread(target=trash_job, args=(jid, items[:50000]), daemon=True).start()
             return self._send(200, {"ok": True, "id": jid})
         if self.path == "/api/pin":
             return self._send(200, {"ok": set_pin(body.get("path", ""), bool(body.get("on")))})
