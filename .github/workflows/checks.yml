@@ -1,19 +1,24 @@
 name: checks
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 jobs:
-  mac:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Engine syntax
+        run: python -c "import ast; ast.parse(open('engine/server.py').read())"
+      - name: Engine tests (safety rules, copies, restore, move)
+        run: python -m unittest discover -s tests -v
+      - name: Install Playwright with WebKit (the engine the Mac Map window uses) and Chromium
+        run: pip install playwright && python -m playwright install --with-deps webkit chromium
+      - name: Interface layout in WebKit and Chromium
+        run: python tests/ui_layout.py webkit chromium
+  swift:
     runs-on: macos-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Swift app compiles
         run: swiftc -typecheck app/main.swift -framework Cocoa -framework WebKit -framework LocalAuthentication
-      - name: Engine syntax
-        run: python3 -c "import ast; ast.parse(open('engine/server.py').read())"
-      - name: Engine tests (safety rules, copies, restore, move)
-        run: python3 -m unittest discover -s tests -v
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - name: Install Playwright
-        run: pip install playwright && python -m playwright install webkit chromium
-      - name: Interface layout in WebKit and Chromium
-        run: python tests/ui_layout.py webkit chromium
