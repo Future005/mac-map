@@ -40,8 +40,19 @@ HOME="$T/home" MACMAP_DATA="$T/data" MACMAP_PORT=8797 MACMAP_WEB_DIR="$APP/Conte
   MACMAP_CONFIG="$APP/Contents/Resources/places.default.json" "$APP/Contents/MacOS/macmap-engine" > "$T/log" 2>&1 &
 EP=$!
 for i in $(seq 1 60); do curl -fs http://127.0.0.1:8797/version >/dev/null 2>&1 && break; sleep 0.5; done
-V=$(curl -fs http://127.0.0.1:8797/version); curl -fs http://127.0.0.1:8797/ | grep -q "Mac Map" && echo "engine $V serves the page"
-kill $EP; cat "$T/log" | tail -3
+V=$(curl -fs http://127.0.0.1:8797/version); curl -fs http://127.0.0.1:8797/ -o "$T/page.html"
+grep -q "Mac Map" "$T/page.html" || { echo "FAIL: page not served"; cat "$T/log"; exit 1; }
+echo "OK: packaged engine $V serves the page"
+kill $EP
+
+echo "== 5b. Launch the real app: it must start its built-in engine"
+"$APP/Contents/MacOS/MacMap" > "$T/app.log" 2>&1 &
+AP=$!
+for i in $(seq 1 60); do curl -fs http://127.0.0.1:8765/version >/dev/null 2>&1 && break; sleep 0.5; done
+AV=$(curl -fs http://127.0.0.1:8765/version) || { echo "FAIL: the app did not start its engine"; cat "$T/app.log"; tail -20 "$HOME/Library/Logs/macmap.log" 2>/dev/null; exit 1; }
+pgrep -fl "Contents/MacOS/macmap-engine" || { echo "FAIL: engine is not the bundled one"; exit 1; }
+echo "OK: Mac Map.app started its built-in engine $AV"
+kill $AP 2>/dev/null; pkill -f "Contents/MacOS/macmap-engine" 2>/dev/null || true; sleep 1
 
 echo "== 6. DMG"
 STAGE="$ROOT/build/dmg"; rm -rf "$STAGE"; mkdir -p "$STAGE"
