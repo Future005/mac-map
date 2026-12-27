@@ -4,6 +4,12 @@
 
 It runs only on your Mac. **Nothing goes out. No AI. No account. No telemetry.**
 
+### ⬇️ [Download Mac Map for macOS](https://github.com/Future005/mac-map/releases/latest/download/Mac-Map.dmg)
+
+One app for Apple Silicon and Intel Macs, macOS 12 or newer. Nothing else to install: no Python, no Xcode, no Terminal.
+
+**First launch (once):** open the DMG and drag Mac Map into Applications. Open it, and when macOS says it "could not verify" the app, click **Done**, then go to **System Settings → Privacy & Security → Open Anyway**. ([Why?](#why-does-macos-warn-me)) Press **Start mapping** and click **Allow** when macOS asks about your folders.
+
 ![Mac Map overview](docs/screenshots/overview.png)
 
 > Every screenshot here uses invented sample files. This repo contains **no personal data**: no file names, folders, history or settings from anyone's Mac. Your own setup lives in `config/places.json`, which Git ignores.
@@ -73,7 +79,15 @@ Mac Map never deletes anything. It only **moves files to the Trash**, and only w
 
 ## Install
 
-**You need:** macOS 12 or newer and Apple's free Command Line Tools (Swift and Python 3). The installer offers to install them if they're missing.
+**Most people:** [download the DMG](https://github.com/Future005/mac-map/releases/latest/download/Mac-Map.dmg) (see the top of this page). The rest of this section is for building it yourself from source.
+
+### Why does macOS warn me?
+
+Apple shows "could not verify… free of malware" for apps that aren't registered in its paid developer programme ($99 a year). Mac Map is free and open source, built by GitHub's machines from the code in this repo (see [the release workflow](.github/workflows/release.yml)), and every release lists the DMG's SHA-256 so you can check your download. You approve it once in **Privacy & Security → Open Anyway**; on macOS 14 or earlier, right-click the app → **Open** works too. Prefer Terminal? `xattr -dr com.apple.quarantine "/Applications/Mac Map.app"` does the same.
+
+### Build from source
+
+**You need:** macOS 12 or newer and Apple's free Command Line Tools (Swift and Python 3). The installer offers to install them if they're missing. (The downloadable app needs none of this.)
 
 ```bash
 git clone https://github.com/Future005/mac-map.git

@@ -1,0 +1,24 @@
+{
+  "_readme": "Mac Map's settings. Edit this file (Mac Map menu > Edit Settings), then choose Mac Map > Restart. Paths can start with ~ (your home folder).",
+  "search_roots": [
+    {"label": "Desktop",   "path": "~/Desktop"},
+    {"label": "Documents", "path": "~/Documents"},
+    {"label": "Downloads", "path": "~/Downloads"},
+    {"label": "Pictures",  "path": "~/Pictures"},
+    {"label": "Movies",    "path": "~/Movies"},
+    {"label": "Music",     "path": "~/Music"}
+  ],
+  "project_folders": ["~/Developer", "~/Projects", "~/Desktop/projects", "~/dev", "~/code"],
+  "places": [
+    {"title": "Everyday", "items": [
+      {"title": "Desktop", "path": "~/Desktop", "description": "What's on your desktop, and where screenshots usually land"},
+      {"title": "Documents", "path": "~/Documents", "description": "Your documents"},
+      {"title": "Downloads", "path": "~/Downloads", "description": "New downloads land here. Worth a weekly tidy"}
+    ]},
+    {"title": "Photos, video and music", "items": [
+      {"title": "Pictures", "path": "~/Pictures", "description": "Images and photo libraries"},
+      {"title": "Movies", "path": "~/Movies", "description": "Video files and editing projects"},
+      {"title": "Music", "path": "~/Music", "description": "Audio and music"}
+    ]}
+  ]
+}

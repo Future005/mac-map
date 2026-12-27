@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.4
+- **Download and run.** A ready-made, universal Mac Map.app in a DMG on the Releases page: no Python, Xcode, git or Terminal needed. Built and published by GitHub Actions from this repo.
+- **Welcome screen on first launch** explains what gets mapped and that macOS will ask for folder access; mapping starts when you press Start.
+- Folder-access prompts now say why Mac Map asks. "Quit & reopen Mac Map" button after turning on Full Disk Access.
+- Mac Map › Edit Settings… opens your settings file.
+- Never calls git on Macs without Apple's developer tools (which would pop up an installer).
+
 ## 5.3
 - Fixed: long History entries overlapped the row above in the Mac Map window (WebKit).
 - Fixed: folder names in Clean-up "See files" now wrap instead of running off the side.

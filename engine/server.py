@@ -8,7 +8,7 @@ Files are only ever moved to the Trash when you ask, after Touch ID, and can be
 restored from History until the Trash is emptied.
 """
 import hashlib, http.server, json, os, re, secrets, shutil, subprocess, sys, tempfile, threading, time, urllib.parse
-VERSION = "5.3"
+VERSION = "5.4"
 APP_SECRET = os.environ.get("MACMAP_APP_SECRET", "")
 RUNNER = os.environ.get("MACMAP_RUNNER", "Terminal")
 
@@ -363,8 +363,22 @@ def thumbnail(path, size=480):
     return None, None
 
 # ---------- 3. Pick up where you left off ----------
+_DEVTOOLS = None
+def have_git():
+    """True only when a real git is installed. On a Mac without Apple's developer tools, /usr/bin/git is a stub
+    that pops up an installer, so never call it there."""
+    global _DEVTOOLS
+    if _DEVTOOLS is None:
+        if sys.platform != "darwin": _DEVTOOLS = bool(shutil.which("git"))
+        else:
+            dev = ""
+            try: dev = subprocess.run(["/usr/bin/xcode-select", "-p"], capture_output=True, text=True, timeout=3).stdout.strip()
+            except Exception: pass
+            real = [p for p in ("/opt/homebrew/bin/git", "/usr/local/bin/git") if os.path.exists(p)]
+            _DEVTOOLS = bool(real) or bool(dev and os.path.exists(os.path.join(dev, "usr", "bin", "git")))
+    return _DEVTOOLS
 def git_info(path):
-    if not shutil.which("git") or not os.path.exists(os.path.join(path, ".git")): return None
+    if not have_git() or not os.path.exists(os.path.join(path, ".git")): return None
     def g(*a):
         try:
             r = subprocess.run(["git", "-C", path, *a], capture_output=True, text=True, timeout=3)
@@ -1041,7 +1055,8 @@ class H(http.server.BaseHTTPRequestHandler):
                 return self._send(200, open(f, "rb").read(), ct)
             except Exception: return self._send(404, {"error": "no preview"})
         if u.path in ("/", "/index.html"):
-            ip = os.path.join(HERE, "index.html")
+            ip = os.path.join(os.environ.get("MACMAP_WEB_DIR", HERE), "index.html")
+            if not os.path.isfile(ip): ip = os.path.join(HERE, "index.html")
             if not os.path.isfile(ip): ip = os.path.join(HERE, "..", "web", "index.html")
             html = open(ip, encoding="utf-8").read().replace("__TOKEN__", TOKEN)
             return self._send(200, html.encode(), "text/html")
@@ -1147,6 +1162,10 @@ class H(http.server.BaseHTTPRequestHandler):
             pane = panes.get(body.get("pane", "fda"))
             if sys.platform == "darwin" and pane: subprocess.run(["open", pane])
             return self._send(200, {"ok": True})
+        if self.path == "/api/start":
+            if STATE.pop("awaiting_start", None) and not STATE["scanning"]:
+                STATE["scanning"] = True; threading.Thread(target=scan, daemon=True).start()
+            return self._send(200, {"ok": True})
         if self.path == "/api/recheckperm":
             STATE["needs_fda"] = False
             if not STATE["scanning"]: threading.Thread(target=scan, daemon=True).start()
@@ -1167,15 +1186,17 @@ class H(http.server.BaseHTTPRequestHandler):
 
 def main():
     load_cached()
-    fresh = STATE.get("cached") and time.time() - STATE.get("scanned_at", 0) < 7 * 86400
-    if os.environ.get("MACMAP_WATCH") == "1" and fresh:
+    if os.environ.get("MACMAP_WAIT_START") == "1" and not STATE.get("cached"):
+        STATE["awaiting_start"] = True; STATE["scanning"] = False
+        print("First run: waiting for Start", flush=True)
+    elif os.environ.get("MACMAP_WATCH") == "1" and STATE.get("cached") and time.time() - STATE.get("scanned_at", 0) < 7 * 86400:
         STATE["scanning"] = False      # the app replays every change since last time, so no full rescan is needed
         if not SIZES.get("at"): threading.Thread(target=sizes_job, daemon=True).start()
         elif not DUPS.get("at"): threading.Thread(target=dups_job, daemon=True).start()
     else:
         threading.Thread(target=scan, daemon=True).start()
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), H)
-    print(f"Mac Map running at http://127.0.0.1:{PORT}  (close this window to stop it)")
+    print(f"Mac Map running at http://127.0.0.1:{PORT}", flush=True)
     srv.serve_forever()
 
 if __name__ == "__main__":

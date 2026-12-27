@@ -1,0 +1,27 @@
+Opening Mac Map for the first time
+==================================
+
+1. Drag "Mac Map" into the Applications folder (in this window).
+
+2. Open Mac Map from Applications.
+   macOS will say "Apple could not verify Mac Map is free of malware".
+   That's because Mac Map is a free, open-source app that isn't registered
+   with Apple's paid developer programme yet. Click "Done".
+
+3. Open System Settings > Privacy & Security.
+   Scroll down to "Mac Map was blocked to protect your Mac" and click "Open Anyway".
+   Enter your Mac password, then click "Open Anyway" once more.
+
+   (On macOS 14 or earlier you can instead right-click Mac Map > Open > Open.)
+
+You only do this once. After that Mac Map opens like any other app.
+
+When Mac Map opens it shows a welcome screen. Press "Start mapping".
+macOS asks to let Mac Map see your Desktop, Documents and Downloads: click "Allow" each time.
+
+What Mac Map does on your Mac
+- Reads file names, sizes and dates to build a searchable map.
+- Sends nothing over the internet. No account, no cloud, no AI.
+- Never deletes anything: clean-ups go to the Trash after Touch ID, and Restore puts them back.
+
+Source code and help: https://github.com/Future005/mac-map

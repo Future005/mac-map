@@ -8,11 +8,15 @@
   <key>CFBundleExecutable</key><string>MacMap</string>
   <key>CFBundleIconFile</key><string>MacMap</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>5.0</string>
-  <key>CFBundleVersion</key><string>50</string>
+  <key>CFBundleShortVersionString</key><string>5.4</string>
+  <key>CFBundleVersion</key><string>54</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+  <key>NSDesktopFolderUsageDescription</key><string>Mac Map reads file names, sizes and dates on your Desktop to build your searchable map. Nothing leaves your Mac.</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>Mac Map reads file names, sizes and dates in Documents to build your searchable map. Nothing leaves your Mac.</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>Mac Map reads file names, sizes and dates in Downloads to build your searchable map and find duplicates. Nothing leaves your Mac.</string>
+  <key>NSRemovableVolumesUsageDescription</key><string>Mac Map can include an external drive in your map so its files stay searchable when it's unplugged.</string>
   <key>NSAppleEventsUsageDescription</key><string>Mac Map asks Finder to move files you choose to the Trash, so you can put them back.</string>
 </dict>
 </plist>

@@ -1,0 +1,38 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version: { description: "Version, e.g. 5.4.0", required: true }
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        run: |
+          V="${{ github.event.inputs.version }}"; [ -z "$V" ] && V="${GITHUB_REF_NAME#v}"
+          echo "VERSION=$V" >> "$GITHUB_ENV"
+      - name: Engine tests
+        run: python3 -m unittest discover -s tests -v
+      - name: Python (python.org universal2) + PyInstaller
+        run: |
+          curl -fsSLo py.pkg https://www.python.org/ftp/python/3.12.8/python-3.12.8-macos11.pkg
+          sudo installer -pkg py.pkg -target /
+          PY=/Library/Frameworks/Python.framework/Versions/3.12/bin/python3
+          $PY -m pip install --quiet pyinstaller==6.11.1
+          echo "PY=$PY" >> "$GITHUB_ENV"
+      - name: Build app and DMG
+        run: packaging/build-app.sh "$VERSION" "$PY"
+      - uses: actions/upload-artifact@v4
+        with: { name: Mac-Map-${{ env.VERSION }}, path: "dist/Mac-Map.dmg*" }
+      - name: Publish GitHub Release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          TAG="v$VERSION"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Mac Map $VERSION" --notes-file packaging/release-notes.md
+          gh release upload "$TAG" dist/Mac-Map.dmg dist/Mac-Map.dmg.sha256 --clobber

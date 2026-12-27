@@ -17,6 +17,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     let fm = FileManager.default
     var home: String { NSHomeDirectory() }
     var runtime: String { home + "/Library/Application Support/MacMap/runtime" }
+    var userSettings: String { home + "/Library/Application Support/MacMap/places.json" }
+    // The downloadable app carries a self-contained engine (no Python needed). A repo install runs server.py with python3.
+    var bundledEngine: String { Bundle.main.bundlePath + "/Contents/MacOS/macmap-engine" }
+    var useBundledEngine: Bool {
+        let devSource = !source.isEmpty && fm.isReadableFile(atPath: source + "/engine/server.py")
+        return fm.isExecutableFile(atPath: bundledEngine) && !devSource
+    }
     // Where your clone of the repo lives. The installer writes it into the app bundle as source-path.txt,
     // so edits you make in the repo show up after Restart. Falls back to the copies inside the app.
     var source: String {
@@ -80,6 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
         guard let body = m.body as? [String: Any] else { return }
         if body["type"] as? String == "pickFolder" { pickFolder((body["cb"] as? String) ?? "__macmapPick"); return }
+        if body["type"] as? String == "relaunch" { relaunch(); return }
         guard body["type"] as? String == "auth" else { return }
         let reason = (body["reason"] as? String) ?? "approve this clean-up"
         let cb = (body["cb"] as? String) ?? "__macmapAuth"
@@ -122,13 +130,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     // ---------- engine ----------
     func prepareRuntime() {
         try? fm.createDirectory(atPath: runtime, withIntermediateDirectories: true)
+        // First run of the downloaded app: give the person an editable settings file of their own.
+        let def = (Bundle.main.resourcePath ?? "") + "/places.default.json"
+        if !fm.fileExists(atPath: userSettings) && source.isEmpty && fm.isReadableFile(atPath: def) {
+            try? fm.copyItem(atPath: def, toPath: userSettings)
+        }
         let bundled = Bundle.main.resourcePath ?? ""
         let src = source
         // runtime file  <-  candidates, newest wins
         let files: [(String, [String])] = [
             ("server.py",   [src + "/engine/server.py", bundled + "/server.py"]),
             ("index.html",  [src + "/web/index.html", bundled + "/index.html"]),
-            ("places.json", [src + "/config/places.json", bundled + "/places.json", src + "/config/places.example.json", bundled + "/places.example.json"]),
+            ("places.json", [src + "/config/places.json", userSettings, bundled + "/places.json", bundled + "/places.default.json", src + "/config/places.example.json", bundled + "/places.example.json"]),
         ]
         for (name, candidates) in files {
             let dst = runtime + "/" + name
@@ -141,11 +154,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         }
     }
     func startServer() {
-        for pat in ["MacMap/runtime/server.py"] {
+        for pat in ["MacMap/runtime/server.py", "Contents/MacOS/macmap-engine"] {
             let k = Process(); k.launchPath = "/usr/bin/pkill"; k.arguments = ["-f", pat]; try? k.run(); k.waitUntilExit()
         }
-        let p = Process(); p.launchPath = "/usr/bin/python3"; p.arguments = [runtime + "/server.py"]
+        let p = Process()
+        if useBundledEngine { p.launchPath = bundledEngine; p.arguments = [] }
+        else { p.launchPath = "/usr/bin/python3"; p.arguments = [runtime + "/server.py"] }
         var env = ProcessInfo.processInfo.environment
+        env["MACMAP_WEB_DIR"] = runtime
+        env["MACMAP_WAIT_START"] = "1"      // first run: wait for the person to press Start on the welcome screen
         env["MACMAP_RUNNER"] = "Mac Map"; env["MACMAP_APP_SECRET"] = secret
         env["MACMAP_CONFIG"] = runtime + "/places.json"
         // With a saved FSEvents position we can replay every change since last time, so the engine may skip the full scan.
@@ -155,13 +172,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         fm.createFile(atPath: logURL.path, contents: nil)
         if let h = try? FileHandle(forWritingTo: logURL) { p.standardOutput = h; p.standardError = h }
         do { try p.run(); server = p } catch {
-            let a = NSAlert(); a.messageText = "Mac Map couldn't start"; a.informativeText = "Python 3 wasn't found. Install the Xcode Command Line Tools and try again."; a.runModal()
+            let a = NSAlert(); a.messageText = "Mac Map couldn't start"
+            a.informativeText = useBundledEngine ? "The engine inside the app couldn't run. Try downloading Mac Map again." : "Python 3 wasn't found. Install the Xcode Command Line Tools and try again."
+            a.runModal()
         }
     }
     @objc func restart() { stopWatching(); server?.terminate(); server = nil; prepareRuntime()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { self.startServer(); self.loadWhenReady(tries: 0) } }
     @objc func reload() { web.reload() }
     @objc func openFDA() { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!) }
+    // Quit and open again, so a Full Disk Access change takes effect.
+    @objc func relaunch() {
+        let cfg = NSWorkspace.OpenConfiguration(); cfg.createsNewApplicationInstance = true
+        stopWatching(); server?.terminate(); server = nil
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: cfg) { _, _ in DispatchQueue.main.async { NSApp.terminate(nil) } }
+    }
+    @objc func editSettings() {
+        let path = source.isEmpty ? userSettings : source + "/config/places.json"
+        if !fm.fileExists(atPath: path), let def = Bundle.main.path(forResource: "places.default", ofType: "json") { try? fm.copyItem(atPath: def, toPath: path) }
+        let p = Process(); p.launchPath = "/usr/bin/open"; p.arguments = ["-e", path]; try? p.run()
+    }
     @objc func showLog() { NSWorkspace.shared.open(URL(fileURLWithPath: home + "/Library/Logs/macmap.log")) }
     func applicationWillTerminate(_ n: Notification) { stopWatching(); server?.terminate() }
 
@@ -241,6 +271,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         let appMenu = NSMenu()
         appMenu.addItem(withTitle: "Restart Mac Map", action: #selector(restart), keyEquivalent: "")
         appMenu.addItem(withTitle: "Full Disk Access Settings…", action: #selector(openFDA), keyEquivalent: "")
+        appMenu.addItem(withTitle: "Edit Settings…", action: #selector(editSettings), keyEquivalent: ",")
         appMenu.addItem(withTitle: "Show Log", action: #selector(showLog), keyEquivalent: "")
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Hide Mac Map", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
