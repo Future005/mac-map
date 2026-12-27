@@ -4,7 +4,9 @@ on:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
-      version: { description: "Version, e.g. 5.4.0", required: true }
+      version:
+        description: "Version, e.g. 5.4.0"
+        required: true
 permissions:
   contents: write
 jobs:
@@ -29,9 +31,12 @@ jobs:
       - name: Build app and DMG
         run: packaging/build-app.sh "$VERSION" "$PY"
       - uses: actions/upload-artifact@v4
-        with: { name: Mac-Map-${{ env.VERSION }}, path: "dist/Mac-Map.dmg*" }
+        with:
+          name: Mac-Map-${{ env.VERSION }}
+          path: dist/Mac-Map.dmg*
       - name: Publish GitHub Release
-        env: { GH_TOKEN: "${{ github.token }}" }
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v$VERSION"
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Mac Map $VERSION" --notes-file packaging/release-notes.md
